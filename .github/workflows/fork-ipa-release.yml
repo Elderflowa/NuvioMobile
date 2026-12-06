@@ -200,9 +200,19 @@ jobs:
         run: |
           ./scripts/build-ios-ipa.sh
 
+      - name: Keep IPA as a workflow artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuvio-ext-display-${{ env.IOS_CONFIGURATION }}-ipa
+          path: build/ios-ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
+          # The checkout has an `upstream` remote; without this gh would pick that repo.
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           slug="$(printf '%s' "${IOS_CONFIGURATION}" | tr '[:upper:]' '[:lower:]')"
