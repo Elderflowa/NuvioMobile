@@ -17,9 +17,9 @@ on:
         required: true
         type: choice
         options:
-          - Release
           - Debug
-        default: Release
+          - Release
+        default: Debug
       force:
         description: Rebuild and replace the release even if nothing changed
         required: true
@@ -80,7 +80,7 @@ jobs:
           } >> "${GITHUB_STEP_SUMMARY}"
 
   build:
-    name: Build unsigned ${{ inputs.configuration || 'Release' }} IPA and release
+    name: Build unsigned ${{ inputs.configuration || 'Debug' }} IPA and release
     needs: check
     if: needs.check.outputs.needed == 'true'
     runs-on: xcode-27
@@ -90,7 +90,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.1.app/Contents/Developer
       GRADLE_OPTS: -Dfile.encoding=UTF-8
-      IOS_CONFIGURATION: ${{ inputs.configuration || 'Release' }}
+      IOS_CONFIGURATION: ${{ inputs.configuration || 'Debug' }}
       KOTLIN_DAEMON_JVMARGS: -Xmx2048M
       NUVIO_GRADLE_JVMARGS: -Xmx5g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
       NUVIO_KOTLIN_NATIVE_JVMARGS: -Xmx4608M
@@ -166,6 +166,8 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
+      # Release is selectable by hand but runs out of memory in the Kotlin/Native link on the free
+      # 7 GB runner; Debug is the default for that reason (it needs a larger runner for Release).
       - name: Configure runtime properties
         run: |
           if [[ -n "${RELEASE_PROPERTIES_BASE64}" ]]; then
