@@ -92,8 +92,8 @@ jobs:
       GRADLE_OPTS: -Dfile.encoding=UTF-8
       IOS_CONFIGURATION: ${{ inputs.configuration || 'Release' }}
       KOTLIN_DAEMON_JVMARGS: -Xmx2048M
-      NUVIO_GRADLE_JVMARGS: -Xmx4608M -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
-      NUVIO_KOTLIN_NATIVE_JVMARGS: -Xmx4608M
+      NUVIO_GRADLE_JVMARGS: -Xmx2g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768M
+      NUVIO_KOTLIN_NATIVE_JVMARGS: -Xmx6g
       RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
       UPSTREAM_REPO: ${{ needs.check.outputs.upstream_repo }}
       UPSTREAM_SHA: ${{ needs.check.outputs.upstream_sha }}
@@ -180,11 +180,13 @@ jobs:
         run: |
           # The project's gradle.properties asks for ~36 GB of heaps across daemons, which makes the
           # runner swap heavily. gradle.properties in GRADLE_USER_HOME takes precedence over it.
+          # The Release Kotlin/Native link needs about 6 GB; the Gradle daemon is mostly idle then.
+          echo "Runner memory: $(( $(sysctl -n hw.memsize) / 1073741824 )) GB"
           mkdir -p "${HOME}/.gradle"
           {
-            echo "org.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768m"
+            echo "org.gradle.jvmargs=-Xmx2g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=768m"
             echo "kotlin.daemon.jvmargs=-Xmx2g"
-            echo "kotlin.native.jvmArgs=-Xmx3g"
+            echo "kotlin.native.jvmArgs=-Xmx6g"
             echo "org.gradle.workers.max=2"
           } >> "${HOME}/.gradle/gradle.properties"
 
