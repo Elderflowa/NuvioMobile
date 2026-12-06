@@ -12,6 +12,65 @@
 
 </div>
 
+> **This is an unofficial fork of [NuvioMedia/NuvioMobile](https://github.com/NuvioMedia/NuvioMobile)** that adds
+> **external display support on iOS**. It is not affiliated with or endorsed by the Nuvio project. Everything else
+> comes from upstream and is rebuilt automatically as upstream changes.
+
+## What this fork adds
+
+- **Video on an external display.** Plug in a monitor or TV (USB-C/HDMI cable) or use an AirPlay display and the
+  video plays full screen on it, like Stremio does. Normal mirroring is left alone while you browse.
+- **Phone as a remote.** The phone keeps the playback controls (seek, subtitles, skip intro) over a black
+  "Playing on External Display" screen showing the display's resolution and refresh rate. Unplugging puts the video
+  back on the phone.
+- **Artwork while loading.** The external display shows the dimmed episode artwork with a spinner until the first
+  frame is ready.
+- **Audio keeps playing** when the phone locks or you open another app while a display is connected. iOS does not
+  allow video rendering from the background, so the picture on the display stops until you return to Nuvio.
+
+Everything is iOS only. The code lives in `iosApp/iosApp/Player/ExternalDisplay.swift` and the player view controller
+in `MPVPlayerBridge.swift`, plus a small change to pass the backdrop image from the shared Kotlin code. On iOS 27 and
+later it uses the scene accessory API, which needs the Xcode 27 SDK (the `NUVIO_SCENE_ACCESSORY` flag in
+`iosApp/Configuration/Config.xcconfig`).
+
+## Install (iOS)
+
+Download the latest IPA from [Releases](https://github.com/Elderflowa/NuvioMobile/releases). The IPA is **unsigned**:
+sign and install it yourself, for example with AltStore or SideStore.
+
+These are **Debug-configuration builds**. The free GitHub runner has 7 GB of RAM, which is not enough for the
+Kotlin/Native Release link step (it runs out of memory), so a Release build needs a larger runner. Debug builds work
+the same but can feel a little slower than upstream's Release builds.
+
+Known limitations of these builds:
+
+- No Supabase or other backend keys are compiled in, so **Nuvio account login and cloud sync do not work** (use a
+  local account). Trakt, Simkl and MDBList connections are also unavailable. To include your own keys, add a
+  base64-encoded `local.properties` as the `NUVIO_LOCAL_PROPERTIES_BASE64` repository secret.
+- Android is not built by this fork. Use upstream for Android.
+- Not tested with every display or on every iOS version; reports and fixes are welcome.
+
+## How releases are made
+
+The [Fork IPA release](.github/workflows/fork-ipa-release.yml) workflow runs every night and can be started by hand
+from the Actions tab (with an option to force a rebuild). Release is selectable there too, but fails on the free runner.
+
+1. It looks at the newest commit of the upstream `cmp-rewrite` branch and at this fork's `external-display-support`
+   branch, which holds the fork's commits.
+2. If either changed since the last release, it replays the fork's commits on top of upstream inside the runner,
+   builds an unsigned Debug IPA and publishes it as a pre-release. Nothing is pushed back to any branch.
+3. If upstream changes the same code and a commit no longer applies, the run fails. The fix is to rebase
+   `external-display-support` onto upstream `cmp-rewrite`; the next run picks it up.
+
+This branch (`cmp-rewrite`) only differs from upstream by the fork's README and workflow, so it is not kept in sync
+by hand. The source of truth for the patches is `external-display-support`.
+
+---
+
+## Upstream README
+
+The rest of this file is the upstream project's README. Links point to the upstream project.
+
 ## Get Nuvio Mobile
 
 - [Android on Google Play](https://play.google.com/store/apps/details?id=com.nuvio.app)
