@@ -1,11 +1,11 @@
 name: Fork IPA release
 
-# Builds Nuvio from the newest upstream commit with this fork's external-display commits on top,
-# and publishes the unsigned IPA as a GitHub release.
+# Builds Nuvio from this fork's default branch merged with the newest upstream commit, and
+# publishes the unsigned IPA as a GitHub release.
 #
-# The fork commits live on the `external-display-support` branch. Each run cherry-picks them onto
-# upstream's tip inside the runner, so nothing is pushed back and upstream workflow changes never
-# need extra token permissions. If a cherry-pick conflicts, the run fails: rebase that branch.
+# The merge happens inside the runner and is never pushed, so upstream workflow changes never need
+# extra token permissions. If the merge conflicts, the run fails: merge upstream into the default
+# branch by hand (or ask Claude) and the next run picks it up.
 
 on:
   schedule:
@@ -33,9 +33,6 @@ concurrency:
   group: fork-ipa-release
   cancel-in-progress: false
 
-env:
-  PATCH_BRANCH: external-display-support
-
 jobs:
   check:
     name: Check for new upstream commits
@@ -44,7 +41,7 @@ jobs:
       needed: ${{ steps.plan.outputs.needed }}
       upstream_repo: ${{ steps.plan.outputs.upstream_repo }}
       upstream_sha: ${{ steps.plan.outputs.upstream_sha }}
-      patch_sha: ${{ steps.plan.outputs.patch_sha }}
+      fork_sha: ${{ steps.plan.outputs.fork_sha }}
       tag: ${{ steps.plan.outputs.tag }}
     steps:
       - name: Plan
@@ -58,8 +55,8 @@ jobs:
           upstream_repo="$(gh api "repos/${GITHUB_REPOSITORY}" --jq '.parent.full_name // empty' || true)"
           upstream_repo="${upstream_repo:-NuvioMedia/NuvioMobile}"
           upstream_sha="$(git ls-remote "https://github.com/${upstream_repo}.git" "refs/heads/${DEFAULT_BRANCH}" | cut -c1-40)"
-          patch_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${PATCH_BRANCH}" --jq .sha)"
-          tag="ext-display-${upstream_sha:0:8}-${patch_sha:0:7}"
+          fork_sha="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${DEFAULT_BRANCH}" --jq .sha)"
+          tag="ext-display-${upstream_sha:0:8}-${fork_sha:0:7}"
 
           needed=true
           if [[ "${FORCE}" != "true" ]] && gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
@@ -70,12 +67,12 @@ jobs:
             echo "needed=${needed}"
             echo "upstream_repo=${upstream_repo}"
             echo "upstream_sha=${upstream_sha}"
-            echo "patch_sha=${patch_sha}"
+            echo "fork_sha=${fork_sha}"
             echo "tag=${tag}"
           } >> "${GITHUB_OUTPUT}"
           {
             echo "- Upstream: ${upstream_repo}@${upstream_sha:0:8}"
-            echo "- Fork patch (${PATCH_BRANCH}): ${patch_sha:0:7}"
+            echo "- Fork (${DEFAULT_BRANCH}): ${fork_sha:0:7}"
             echo "- Release tag: ${tag} ($([[ ${needed} == true ]] && echo 'build needed' || echo 'already released'))"
           } >> "${GITHUB_STEP_SUMMARY}"
 
@@ -97,7 +94,7 @@ jobs:
       RELEASE_PROPERTIES_BASE64: ${{ secrets.NUVIO_LOCAL_PROPERTIES_BASE64 }}
       UPSTREAM_REPO: ${{ needs.check.outputs.upstream_repo }}
       UPSTREAM_SHA: ${{ needs.check.outputs.upstream_sha }}
-      PATCH_SHA: ${{ needs.check.outputs.patch_sha }}
+      FORK_SHA: ${{ needs.check.outputs.fork_sha }}
       RELEASE_TAG: ${{ needs.check.outputs.tag }}
       DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
@@ -107,7 +104,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Apply fork patches onto upstream
+      - name: Merge upstream into the fork
         run: |
           set -euo pipefail
           git config user.name "Elder"
@@ -115,34 +112,16 @@ jobs:
 
           git remote add upstream "https://github.com/${UPSTREAM_REPO}.git"
           git fetch --quiet upstream "${DEFAULT_BRANCH}"
-          git fetch --quiet origin "${PATCH_BRANCH}"
 
           # Build exactly the commits the check job saw, not whatever moved since.
-          git checkout -q -B build "${UPSTREAM_SHA}"
-          base="$(git merge-base "${PATCH_SHA}" "${UPSTREAM_SHA}")"
-          echo "Fork patch base: ${base}"
-
-          applied=0
-          for commit in $(git rev-list --reverse --no-merges "${base}..${PATCH_SHA}"); do
-            # Skip commits that only touch workflow files; they are CI for the old layout.
-            if ! git diff-tree --no-commit-id --name-only -r "${commit}" | grep -qv '^\.github/'; then
-              echo "skip   $(git log -1 --format='%h %s' "${commit}")"
-              continue
-            fi
-            if git cherry-pick "${commit}" >/dev/null 2>&1; then
-              echo "apply  $(git log -1 --format='%h %s')"
-              applied=$((applied + 1))
-            elif git diff --cached --quiet && git diff --quiet; then
-              git cherry-pick --skip >/dev/null 2>&1 || true
-              echo "empty  $(git log -1 --format='%h %s' "${commit}") (already upstream)"
-            else
-              git status --short | head -20
-              git cherry-pick --abort || true
-              echo "::error::Conflict applying $(git log -1 --format='%h %s' "${commit}"). Rebase ${PATCH_BRANCH} onto ${UPSTREAM_REPO}@${UPSTREAM_SHA:0:8}."
-              exit 1
-            fi
-          done
-          echo "Applied ${applied} fork commits on ${UPSTREAM_REPO}@${UPSTREAM_SHA:0:8}"
+          git checkout -q -B build "${FORK_SHA}"
+          if ! git merge --no-edit -m "Merge upstream into build" "${UPSTREAM_SHA}"; then
+            git status --short | grep -E '^(UU|AA|DU|UD|AU|UA)' | head -20 || true
+            git merge --abort || true
+            echo "::error::Merge conflict with ${UPSTREAM_REPO}@${UPSTREAM_SHA:0:8}. Merge upstream into ${DEFAULT_BRANCH} and resolve it."
+            exit 1
+          fi
+          echo "Built tree: ${FORK_SHA:0:7} (fork) + ${UPSTREAM_SHA:0:8} (upstream)"
 
       - name: Set up Java
         uses: actions/setup-java@v5
@@ -228,7 +207,7 @@ jobs:
           Unsigned ${IOS_CONFIGURATION} IPA of Nuvio with external display support, built automatically.
 
           - Upstream: [${UPSTREAM_REPO}@${UPSTREAM_SHA:0:8}](https://github.com/${UPSTREAM_REPO}/commit/${UPSTREAM_SHA})
-          - Fork patch (\`${PATCH_BRANCH}\`): [${PATCH_SHA:0:7}](https://github.com/${GITHUB_REPOSITORY}/commit/${PATCH_SHA})
+          - Fork (\`${DEFAULT_BRANCH}\`): [${FORK_SHA:0:7}](https://github.com/${GITHUB_REPOSITORY}/commit/${FORK_SHA})
           - File: \`$(basename "${ipa}")\` (${size})
           - SHA-256: \`${sha256}\`
           - Signing: none. Sign and install it yourself, for example with AltStore or SideStore.

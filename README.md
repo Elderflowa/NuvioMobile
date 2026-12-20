@@ -25,11 +25,15 @@
   back on the phone.
 - **Artwork while loading.** The external display shows the dimmed episode artwork with a spinner until the first
   frame is ready.
+- **Gamepad support** (Settings, Playback, off by default). A connected game controller drives the player: A
+  play/pause, B back, X next episode, Y or Menu show/hide controls, bumpers and D-pad left/right seek 10 s,
+  triggers seek 60 s, D-pad up/down volume. Player controls only; menus still need touch.
 - **Audio keeps playing** when the phone locks or you open another app while a display is connected. iOS does not
   allow video rendering from the background, so the picture on the display stops until you return to Nuvio.
 
-Everything is iOS only. The code lives in `iosApp/iosApp/Player/ExternalDisplay.swift` and the player view controller
-in `MPVPlayerBridge.swift`, plus a small change to pass the backdrop image from the shared Kotlin code. On iOS 27 and
+Everything is iOS only. The external display code lives in `iosApp/iosApp/Player/ExternalDisplay.swift` and the player
+view controller in `MPVPlayerBridge.swift`; gamepad input is in `GamepadController.swift`, with the setting and action
+handling in the shared Kotlin player code. On iOS 27 and
 later it uses the scene accessory API, which needs the Xcode 27 SDK (the `NUVIO_SCENE_ACCESSORY` flag in
 `iosApp/Configuration/Config.xcconfig`).
 
@@ -55,15 +59,14 @@ Known limitations of these builds:
 The [Fork IPA release](.github/workflows/fork-ipa-release.yml) workflow runs every night and can be started by hand
 from the Actions tab (with an option to force a rebuild). Release is selectable there too, but fails on the free runner.
 
-1. It looks at the newest commit of the upstream `cmp-rewrite` branch and at this fork's `external-display-support`
-   branch, which holds the fork's commits.
-2. If either changed since the last release, it replays the fork's commits on top of upstream inside the runner,
-   builds an unsigned Debug IPA and publishes it as a pre-release. Nothing is pushed back to any branch.
-3. If upstream changes the same code and a commit no longer applies, the run fails. The fix is to rebase
-   `external-display-support` onto upstream `cmp-rewrite`; the next run picks it up.
+1. It looks at the newest commit of the upstream `cmp-rewrite` branch and at this fork's `cmp-rewrite`.
+2. If either changed since the last release, it merges upstream into this fork's branch inside the runner, builds
+   an unsigned Debug IPA and publishes it as a pre-release. Nothing is pushed back to any branch.
+3. If the merge conflicts, the run fails. Merge upstream into this branch by hand and resolve it; the next run
+   picks it up.
 
-This branch (`cmp-rewrite`) only differs from upstream by the fork's README and workflow, so it is not kept in sync
-by hand. The source of truth for the patches is `external-display-support`.
+This branch is the whole fork: the external display and gamepad code is committed here, next to the workflow and
+this README. Merge upstream into it from time to time to keep the repository itself current.
 
 ---
 
