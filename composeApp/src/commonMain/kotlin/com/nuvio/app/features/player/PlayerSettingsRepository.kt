@@ -40,6 +40,7 @@ data class PlayerSettingsUiState(
     val showParentalGuide: Boolean = true,
     val resizeMode: PlayerResizeMode = PlayerResizeMode.Fit,
     val holdToSpeedEnabled: Boolean = true,
+    val gamepadSupportEnabled: Boolean = false,
     val holdToSpeedValue: Float = 2f,
     val touchGesturesEnabled: Boolean = true,
     val rememberBrightness: Boolean = false,
@@ -160,6 +161,7 @@ object PlayerSettingsRepository {
     private var showParentalGuide = true
     private var resizeMode = PlayerResizeMode.Fit
     private var holdToSpeedEnabled = true
+    private var gamepadSupportEnabled = false
     private var holdToSpeedValue = 2f
     private var touchGesturesEnabled = true
     private var rememberBrightness = false
@@ -267,6 +269,7 @@ object PlayerSettingsRepository {
         showParentalGuide = true
         resizeMode = PlayerResizeMode.Fit
         holdToSpeedEnabled = true
+        gamepadSupportEnabled = false
         holdToSpeedValue = 2f
         touchGesturesEnabled = true
         rememberBrightness = false
@@ -370,6 +373,7 @@ object PlayerSettingsRepository {
             ?.let { runCatching { PlayerResizeMode.valueOf(it) }.getOrNull() }
             ?: PlayerResizeMode.Fit
         holdToSpeedEnabled = PlayerSettingsStorage.loadHoldToSpeedEnabled() ?: true
+        gamepadSupportEnabled = PlayerSettingsStorage.loadGamepadSupportEnabled() ?: false
         holdToSpeedValue = PlayerSettingsStorage.loadHoldToSpeedValue() ?: 2f
         touchGesturesEnabled = PlayerSettingsStorage.loadTouchGesturesEnabled() ?: true
         rememberBrightness = PlayerSettingsStorage.loadRememberBrightness() ?: false
@@ -602,6 +606,15 @@ object PlayerSettingsRepository {
         resizeMode = mode
         publish()
         PlayerSettingsStorage.saveResizeMode(mode.name)
+    }
+
+    /** Device-local: a hardware controller preference is not synced between devices. */
+    fun setGamepadSupportEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (gamepadSupportEnabled == enabled) return
+        gamepadSupportEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveGamepadSupportEnabled(enabled)
     }
 
     fun setHoldToSpeedEnabled(enabled: Boolean) {
@@ -1466,6 +1479,7 @@ object PlayerSettingsRepository {
             showParentalGuide = showParentalGuide,
             resizeMode = resizeMode,
             holdToSpeedEnabled = holdToSpeedEnabled,
+            gamepadSupportEnabled = gamepadSupportEnabled,
             holdToSpeedValue = holdToSpeedValue,
             touchGesturesEnabled = touchGesturesEnabled,
             rememberBrightness = rememberBrightness,

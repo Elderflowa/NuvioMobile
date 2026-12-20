@@ -279,6 +279,9 @@ internal fun PlayerScreenRuntime.BindPartyEffects() {
                 this@BindPartyEffects.seekBy(offsetMs)
                 return true
             }
+
+            override fun handleGamepadAction(action: String): Boolean =
+                this@BindPartyEffects.performGamepadAction(action)
         })
         onDispose { source?.setSystemControlHandler(null) }
     }
