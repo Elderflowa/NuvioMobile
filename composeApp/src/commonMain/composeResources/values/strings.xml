@@ -1150,6 +1150,8 @@
     <string name="settings_playback_player_preference_external">External</string>
     <string name="settings_playback_player_preference_description">Choose which player handles new playback.</string>
     <string name="settings_playback_hold_speed">Hold Speed</string>
+    <string name="settings_playback_gamepad">Gamepad Support</string>
+    <string name="settings_playback_gamepad_description">Control playback with a Bluetooth or USB game controller. A play/pause, B back, bumpers and D-pad left/right seek 10 s, triggers seek 60 s, D-pad up/down volume, Y controls, X next episode.</string>
     <string name="settings_playback_hold_to_speed">Hold To Speed</string>
     <string name="settings_playback_hold_to_speed_description">Long-press anywhere on the player surface to temporarily boost playback speed.</string>
     <string name="settings_playback_touch_gestures">Touch Gestures</string>

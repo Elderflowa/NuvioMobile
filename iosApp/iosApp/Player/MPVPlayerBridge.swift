@@ -308,11 +308,16 @@ final class MPVPlayerViewController: UIViewController {
     private var appliedAssBold: Bool?
     private var appliedSubPos: Int?
     private var pictureInPictureController: PlayerPictureInPictureController?
-    var systemControlHandler: PlayerSystemControlHandler?
+    var systemControlHandler: PlayerSystemControlHandler? {
+        didSet {
+            if oldValue == nil, systemControlHandler != nil { gamepadController.announce() }
+        }
+    }
     var keepsPlaybackInBackground: Bool { pictureInPictureController?.keepsPlaybackAlive == true }
     private var lastAppliedDrawableSize: CGSize = .zero
     private weak var externalHostView: ExternalDisplayHostView?
     private var externalPlaceholderView: UIView?
+    private let gamepadController = PlayerGamepadController()
     private var externalBackdropUrl: String?
     private var externalBackdropImage: UIImage?
     private var externalFirstFrameShown = false
@@ -410,6 +415,13 @@ final class MPVPlayerViewController: UIViewController {
         setupNotifications()
         refreshImmersiveSystemUI()
         ExternalDisplayCoordinator.shared.playerDidStart(self)
+        gamepadController.onAction = { [weak self] action in
+            self?.systemControlHandler?.handleGamepadAction(action: action) ?? false
+        }
+        gamepadController.onControllerReady = { [weak self] name in
+            self?.showPlayerToast("\(name) connected")
+        }
+        gamepadController.start()
 #if NUVIO_SCENE_ACCESSORY
         // iOS 27+ only connects the external-display scene once an accessory is registered.
         // Enable with `-DNUVIO_SCENE_ACCESSORY` in Other Swift Flags (needs the Xcode 27 SDK).
@@ -593,7 +605,7 @@ final class MPVPlayerViewController: UIViewController {
         hostView.layoutIfNeeded()
         layoutMetalLayer()
         showExternalDisplayPlaceholder(screen: hostView.window?.screen)
-        showExternalDisplayToast("Playing on external display")
+        showPlayerToast("Playing on external display")
         if !externalFirstFrameShown { hostView.showBackdrop(externalBackdropImage) }
     }
 
@@ -677,7 +689,7 @@ final class MPVPlayerViewController: UIViewController {
     }
 
     /// Brief pill on the phone's window so it is obvious when the video moves screens.
-    private func showExternalDisplayToast(_ text: String) {
+    private func showPlayerToast(_ text: String) {
         guard let window = view.window else { return }
         window.viewWithTag(0x4E55_5601)?.removeFromSuperview()
 
@@ -721,7 +733,7 @@ final class MPVPlayerViewController: UIViewController {
         lastAppliedDrawableSize = .zero
         syncVideoSurfaceLayoutNow(scheduleDeferredPasses: true)
         removeExternalDisplayPlaceholder()
-        showExternalDisplayToast("Back on this device")
+        showPlayerToast("Back on this device")
     }
 
     // MARK: - MPV Setup
@@ -1273,6 +1285,7 @@ final class MPVPlayerViewController: UIViewController {
 
     func destroyPlayer() {
         ExternalDisplayCoordinator.shared.playerDidStop(self)
+        gamepadController.stop()
 #if NUVIO_SCENE_ACCESSORY
         if #available(iOS 27.0, *), let registration = externalDisplayRegistration as? UISceneAccessoryRegistration {
             unregisterSceneAccessory(registration)
