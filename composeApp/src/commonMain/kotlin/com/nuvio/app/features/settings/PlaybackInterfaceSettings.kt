@@ -100,17 +100,6 @@ internal fun PlaybackInterfaceSettings(
                     isTablet = isTablet,
                     onCheckedChange = PlayerSettingsRepository::setHoldToSpeedEnabled,
                 )
-                if (isIos) {
-                    SettingsGroupDivider(isTablet = isTablet)
-                    SettingsSwitchRow(
-                        title = stringResource(Res.string.settings_playback_gamepad),
-                        description = stringResource(Res.string.settings_playback_gamepad_description),
-                        checked = settings.gamepadSupportEnabled,
-                        enabled = !settings.externalPlayerEnabled,
-                        isTablet = isTablet,
-                        onCheckedChange = PlayerSettingsRepository::setGamepadSupportEnabled,
-                    )
-                }
                 if (settings.holdToSpeedEnabled && !settings.externalPlayerEnabled) {
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(

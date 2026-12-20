@@ -1340,6 +1340,7 @@ final class MPVPlayerViewController: UIViewController {
         isPlayerLoading = (idle && !paused && !eofReached) || seeking || bufferingCache
         isPlayerPlaying = !paused && !idle && !eofReached
         isPlayerEnded = eofReached
+        externalHostView?.setPaused(paused && !isPlayerLoading && !eofReached && externalFirstFrameShown)
         durationMs = Int64(duration * 1000)
         positionMs = Int64(max(position, 0) * 1000)
         bufferedMs = Int64(max(position + cached, 0) * 1000)

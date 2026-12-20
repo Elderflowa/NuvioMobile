@@ -25,7 +25,7 @@
   back on the phone.
 - **Artwork while loading.** The external display shows the dimmed episode artwork with a spinner until the first
   frame is ready.
-- **Gamepad support** (Settings, Playback, off by default). A connected game controller drives the player: A
+- **Gamepad support** (Settings, Advanced, off by default). A connected game controller drives the player: A
   play/pause, B back, X next episode, Y or Menu show/hide controls, bumpers and D-pad left/right seek 10 s,
   triggers seek 60 s, D-pad up/down volume. Player controls only; menus still need touch.
 - **Audio keeps playing** when the phone locks or you open another app while a display is connected. iOS does not

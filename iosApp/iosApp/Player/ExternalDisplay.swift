@@ -74,6 +74,37 @@ final class ExternalDisplayHostView: UIView {
         onLayout?()
     }
 
+    // MARK: - Pause indicator
+
+    private var pauseView: UIView?
+
+    func setPaused(_ paused: Bool) {
+        if paused {
+            if pauseView == nil {
+                let size: CGFloat = 140
+                let circle = UIView(frame: CGRect(x: 0, y: 0, width: size, height: size))
+                circle.backgroundColor = UIColor.black.withAlphaComponent(0.55)
+                circle.layer.cornerRadius = size / 2
+                circle.center = CGPoint(x: bounds.midX, y: bounds.midY)
+                circle.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin, .flexibleTopMargin, .flexibleBottomMargin]
+                let config = UIImage.SymbolConfiguration(pointSize: 64, weight: .bold)
+                let icon = UIImageView(image: UIImage(systemName: "pause.fill", withConfiguration: config))
+                icon.tintColor = .white
+                icon.contentMode = .center
+                icon.frame = circle.bounds
+                circle.addSubview(icon)
+                circle.alpha = 0
+                addSubview(circle)
+                pauseView = circle
+            }
+            if let pauseView { bringSubviewToFront(pauseView) }
+            UIView.animate(withDuration: 0.15) { self.pauseView?.alpha = 1 }
+        } else if let view = pauseView {
+            pauseView = nil
+            UIView.animate(withDuration: 0.15, animations: { view.alpha = 0 }) { _ in view.removeFromSuperview() }
+        }
+    }
+
     // MARK: - Loading backdrop
 
     private var backdropView: UIView?

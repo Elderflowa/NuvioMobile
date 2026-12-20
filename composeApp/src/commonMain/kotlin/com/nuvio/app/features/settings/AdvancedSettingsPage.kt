@@ -51,6 +51,10 @@ import nuvio.composeapp.generated.resources.sentry_sent_body
 import nuvio.composeapp.generated.resources.sentry_sent_title
 import nuvio.composeapp.generated.resources.sentry_turn_off
 import nuvio.composeapp.generated.resources.sentry_turn_on
+import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.isIos
+import nuvio.composeapp.generated.resources.settings_playback_gamepad
+import nuvio.composeapp.generated.resources.settings_playback_gamepad_description
 import org.jetbrains.compose.resources.stringResource
 
 internal fun LazyListScope.advancedSettingsContent(
@@ -70,6 +74,29 @@ internal fun LazyListScope.advancedSettingsContent(
                     isTablet = isTablet,
                     onCheckedChange = ProfileRepository::setRememberLastProfileEnabled,
                 )
+            }
+        }
+    }
+    if (isIos) {
+        item {
+            val playerSettingsFlow = remember {
+                PlayerSettingsRepository.ensureLoaded()
+                PlayerSettingsRepository.uiState
+            }
+            val playerSettings by playerSettingsFlow.collectAsStateWithLifecycle()
+            SettingsSection(
+                title = stringResource(Res.string.settings_playback_gamepad),
+                isTablet = isTablet,
+            ) {
+                SettingsGroup(isTablet = isTablet) {
+                    SettingsSwitchRow(
+                        title = stringResource(Res.string.settings_playback_gamepad),
+                        description = stringResource(Res.string.settings_playback_gamepad_description),
+                        checked = playerSettings.gamepadSupportEnabled,
+                        isTablet = isTablet,
+                        onCheckedChange = PlayerSettingsRepository::setGamepadSupportEnabled,
+                    )
+                }
             }
         }
     }
