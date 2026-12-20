@@ -1,3 +1,4 @@
+import GameController
 import UIKit
 
 // Routes the mpv video surface to an external display (HDMI/USB-C cable or AirPlay display)
@@ -77,6 +78,7 @@ final class ExternalDisplayHostView: UIView {
     // MARK: - Pause indicator
 
     private var pauseView: UIView?
+    private var legendView: UIView?
 
     func setPaused(_ paused: Bool) {
         if paused {
@@ -99,10 +101,79 @@ final class ExternalDisplayHostView: UIView {
             }
             if let pauseView { bringSubviewToFront(pauseView) }
             UIView.animate(withDuration: 0.15) { self.pauseView?.alpha = 1 }
+            showLegend()
         } else if let view = pauseView {
+            hideLegend()
             pauseView = nil
             UIView.animate(withDuration: 0.15, animations: { view.alpha = 0 }) { _ in view.removeFromSuperview() }
         }
+    }
+
+    private func hideLegend() {
+        guard let view = legendView else { return }
+        legendView = nil
+        UIView.animate(withDuration: 0.15, animations: { view.alpha = 0 }) { _ in view.removeFromSuperview() }
+    }
+
+    /// Controller button guide along the bottom edge while paused (Xbox face button names).
+    private func showLegend() {
+        guard legendView == nil, !GCController.controllers().isEmpty else { return }
+        let items: [(String, UIColor?, String)] = [
+            ("A", UIColor(red: 0.30, green: 0.69, blue: 0.31, alpha: 1), "Play / Pause"),
+            ("B", UIColor(red: 0.90, green: 0.29, blue: 0.25, alpha: 1), "Back"),
+            ("X", UIColor(red: 0.25, green: 0.55, blue: 0.95, alpha: 1), "Next episode"),
+            ("Y", UIColor(red: 0.96, green: 0.76, blue: 0.10, alpha: 1), "Controls"),
+            ("LB RB", nil, "Seek 10s"),
+            ("LT RT", nil, "Seek 60s"),
+            ("D-pad ◀ ▶", nil, "Seek 10s"),
+            ("D-pad ▲ ▼", nil, "Volume"),
+        ]
+        let stack = UIStackView()
+        stack.axis = .horizontal
+        stack.spacing = 28
+        stack.alignment = .center
+        for (key, color, text) in items {
+            let badge = UILabel()
+            badge.text = key
+            badge.font = .systemFont(ofSize: 22, weight: .heavy)
+            badge.textColor = .white
+            badge.textAlignment = .center
+            badge.backgroundColor = color ?? UIColor.white.withAlphaComponent(0.25)
+            badge.layer.cornerRadius = 16
+            badge.layer.masksToBounds = true
+            badge.widthAnchor.constraint(greaterThanOrEqualToConstant: 32).isActive = true
+            badge.heightAnchor.constraint(equalToConstant: 32).isActive = true
+            let label = UILabel()
+            label.text = text
+            label.font = .systemFont(ofSize: 22, weight: .medium)
+            label.textColor = UIColor.white.withAlphaComponent(0.9)
+            let pair = UIStackView(arrangedSubviews: [badge, label])
+            pair.spacing = 8
+            pair.alignment = .center
+            stack.addArrangedSubview(pair)
+        }
+        let bar = UIView()
+        bar.backgroundColor = UIColor.black.withAlphaComponent(0.6)
+        bar.layer.cornerRadius = 22
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        bar.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: bar.leadingAnchor, constant: 28),
+            stack.trailingAnchor.constraint(equalTo: bar.trailingAnchor, constant: -28),
+            stack.topAnchor.constraint(equalTo: bar.topAnchor, constant: 14),
+            stack.bottomAnchor.constraint(equalTo: bar.bottomAnchor, constant: -14),
+        ])
+        bar.translatesAutoresizingMaskIntoConstraints = false
+        bar.alpha = 0
+        addSubview(bar)
+        NSLayoutConstraint.activate([
+            bar.centerXAnchor.constraint(equalTo: centerXAnchor),
+            bar.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -40),
+            bar.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 20),
+            bar.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -20),
+        ])
+        legendView = bar
+        UIView.animate(withDuration: 0.15) { bar.alpha = 1 }
     }
 
     // MARK: - Loading backdrop
