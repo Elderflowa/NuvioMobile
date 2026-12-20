@@ -336,11 +336,15 @@ actual object PlayerSettingsStorage {
     actual fun loadGamepadSupportEnabled(): Boolean? {
         val defaults = NSUserDefaults.standardUserDefaults
         val key = ProfileScopedKey.of(gamepadSupportEnabledKey)
-        return if (defaults.objectForKey(key) != null) defaults.boolForKey(key) else null
+        val value = if (defaults.objectForKey(key) != null) defaults.boolForKey(key) else null
+        // Unscoped mirror so the Swift app-level navigator can read it.
+        defaults.setBool(value == true, forKey = "gamepad_navigation_enabled")
+        return value
     }
 
     actual fun saveGamepadSupportEnabled(enabled: Boolean) {
         NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = ProfileScopedKey.of(gamepadSupportEnabledKey))
+        NSUserDefaults.standardUserDefaults.setBool(enabled, forKey = "gamepad_navigation_enabled")
     }
 
     actual fun loadHoldToSpeedEnabled(): Boolean? {

@@ -422,6 +422,7 @@ final class MPVPlayerViewController: UIViewController {
             self?.showPlayerToast("\(name) connected")
         }
         gamepadController.start()
+        GamepadNavigator.shared.playerActive = true
 #if NUVIO_SCENE_ACCESSORY
         // iOS 27+ only connects the external-display scene once an accessory is registered.
         // Enable with `-DNUVIO_SCENE_ACCESSORY` in Other Swift Flags (needs the Xcode 27 SDK).
@@ -1286,6 +1287,7 @@ final class MPVPlayerViewController: UIViewController {
     func destroyPlayer() {
         ExternalDisplayCoordinator.shared.playerDidStop(self)
         gamepadController.stop()
+        GamepadNavigator.shared.playerActive = false
 #if NUVIO_SCENE_ACCESSORY
         if #available(iOS 27.0, *), let registration = externalDisplayRegistration as? UISceneAccessoryRegistration {
             unregisterSceneAccessory(registration)
