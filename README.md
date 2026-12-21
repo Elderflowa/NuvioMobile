@@ -13,7 +13,7 @@
 </div>
 
 > **This is an unofficial fork of [NuvioMedia/NuvioMobile](https://github.com/NuvioMedia/NuvioMobile)** that adds
-> **external display support on iOS**. It is not affiliated with or endorsed by the Nuvio project. Everything else
+> **external display and gamepad support on iOS**. It is not affiliated with or endorsed by the Nuvio project. Everything else
 > comes from upstream and is rebuilt automatically as upstream changes.
 
 ## What this fork adds
@@ -36,39 +36,6 @@ view controller in `MPVPlayerBridge.swift`; gamepad input is in `GamepadControll
 handling in the shared Kotlin player code. On iOS 27 and
 later it uses the scene accessory API, which needs the Xcode 27 SDK (the `NUVIO_SCENE_ACCESSORY` flag in
 `iosApp/Configuration/Config.xcconfig`).
-
-## Install (iOS)
-
-Download the latest IPA from [Releases](https://github.com/Elderflowa/NuvioMobile/releases). The IPA is **unsigned**:
-sign and install it yourself, for example with AltStore or SideStore.
-
-These are **Debug-configuration builds**. The free GitHub runner has 7 GB of RAM, which is not enough for the
-Kotlin/Native Release link step (it runs out of memory), so a Release build needs a larger runner. Debug builds work
-the same but can feel a little slower than upstream's Release builds.
-
-Known limitations of these builds:
-
-- No Supabase or other backend keys are compiled in, so **Nuvio account login and cloud sync do not work** (use a
-  local account). Trakt, Simkl and MDBList connections are also unavailable. To include your own keys, add a
-  base64-encoded `local.properties` as the `NUVIO_LOCAL_PROPERTIES_BASE64` repository secret.
-- Android is not built by this fork. Use upstream for Android.
-- Not tested with every display or on every iOS version; reports and fixes are welcome.
-
-## How releases are made
-
-The [Fork IPA release](.github/workflows/fork-ipa-release.yml) workflow runs every night and can be started by hand
-from the Actions tab (with an option to force a rebuild). Release is selectable there too, but fails on the free runner.
-
-1. It looks at the newest commit of the upstream `cmp-rewrite` branch and at this fork's `cmp-rewrite`.
-2. If either changed since the last release, it merges upstream into this fork's branch inside the runner, builds
-   an unsigned Debug IPA and publishes it as a pre-release. Nothing is pushed back to any branch.
-3. If the merge conflicts, the run fails. Merge upstream into this branch by hand and resolve it; the next run
-   picks it up.
-
-This branch is the whole fork: the external display and gamepad code is committed here, next to the workflow and
-this README. Merge upstream into it from time to time to keep the repository itself current.
-
----
 
 ## Upstream README
 
