@@ -23,15 +23,9 @@
   play/pause, B back, X next episode, Y or Menu show/hide controls, bumpers and D-pad left/right seek 10 s,
   triggers seek 60 s, D-pad up/down volume. Player controls only; menus still need touch.
 
-Everything is iOS only. The external display code lives in `iosApp/iosApp/Player/ExternalDisplay.swift` and the player
-view controller in `MPVPlayerBridge.swift`; gamepad input is in `GamepadController.swift`, with the setting and action
-handling in the shared Kotlin player code. On iOS 27 and
-later it uses the scene accessory API, which needs the Xcode 27 SDK (the `NUVIO_SCENE_ACCESSORY` flag in
-`iosApp/Configuration/Config.xcconfig`).
+## Original
 
-## Upstream README
-
-Find rest of this read me in the upstream project's README. Links point to the upstream project.
+Find more info in the upstream project's README. Links point to the upstream project.
 
 https://github.com/NuvioMedia/NuvioMobile
 
