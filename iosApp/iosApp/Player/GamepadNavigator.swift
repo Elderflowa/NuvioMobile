@@ -63,45 +63,83 @@ final class GamepadNavigator {
         }
     }
 
+    // MARK: - Accessibility-based navigation
+
+    private var selected: NSObject?
+    private var highlight: UIView?
+
     private func send(_ code: UIKeyboardHIDUsage, down: Bool) {
-        let targets = allTargets()
-        if targets.isEmpty { if down { toast("Gamepad nav: no UI target found") }; return }
-        if down {
-            toast("a11y=\(accessibleCount()) nav: " + targets.map { String(describing: type(of: $0)) }.joined(separator: ", "))
-        }
-        for target in targets {
-            let press = SyntheticPress(code: code)
-            if down { target.pressesBegan([press], with: nil) } else { target.pressesEnded([press], with: nil) }
+        guard down else { return }
+        switch code {
+        case .keyboardUpArrow: move(dx: 0, dy: -1)
+        case .keyboardDownArrow: move(dx: 0, dy: 1)
+        case .keyboardLeftArrow: move(dx: -1, dy: 0)
+        case .keyboardRightArrow: move(dx: 1, dy: 0)
+        case .keyboardReturnOrEnter: activate()
+        default: break
         }
     }
 
-    private func accessibleCount() -> Int {
-        guard let root = keyWindow()?.rootViewController?.view else { return -1 }
-        func count(_ o: NSObject, _ depth: Int) -> Int {
-            if depth > 12 { return 0 }
-            var n = o.isAccessibilityElement ? 1 : 0
-            if let els = o.accessibilityElements { for case let e as NSObject in els { n += count(e, depth + 1) } }
-            if let v = o as? UIView { for sub in v.subviews { n += count(sub, depth + 1) } }
-            return n
+    private func elements() -> [(NSObject, CGRect)] {
+        guard let window = keyWindow(), let root = window.rootViewController?.view else { return [] }
+        var out: [(NSObject, CGRect)] = []
+        let screen = window.bounds
+        func visit(_ o: NSObject, _ depth: Int) {
+            if depth > 14 { return }
+            if o.isAccessibilityElement {
+                let f = window.convert(o.accessibilityFrame, from: nil)
+                if f.width > 12, f.height > 12, f.intersects(screen), !out.contains(where: { $0.0 === o }) {
+                    out.append((o, f))
+                }
+            }
+            if let els = o.accessibilityElements { for case let e as NSObject in els { visit(e, depth + 1) } }
+            if let v = o as? UIView { for sub in v.subviews { visit(sub, depth + 1) } }
         }
-        return count(root, 0)
+        visit(root, 0)
+        return out
     }
 
-    /// Every responder that could own Compose's key handling: the hosting VC, its view, and
-    /// the views under it that can take focus.
-    private func allTargets() -> [UIResponder] {
-        guard let root = keyWindow()?.rootViewController else { return [] }
-        var out: [UIResponder] = []
-        if let vc = findVC(root) { out.append(vc); out.append(vc.view) }
-        func walk(_ v: UIView, _ depth: Int) {
-            if depth > 6 { return }
-            let name = String(describing: type(of: v))
-            if v.canBecomeFirstResponder, !out.contains(where: { $0 === v }) { out.append(v) }
-            else if name.contains("Compose") || name.contains("CMP") || name.contains("Skiko"), !out.contains(where: { $0 === v }) { out.append(v) }
-            v.subviews.forEach { walk($0, depth + 1) }
+    private func move(dx: CGFloat, dy: CGFloat) {
+        let all = elements()
+        guard !all.isEmpty else { toast("nav: 0 accessible elements"); return }
+        guard let current = selected, let cur = all.first(where: { $0.0 === current }) else {
+            let first = all.min { ($0.1.minY, $0.1.minX) < ($1.1.minY, $1.1.minX) }!
+            select(first); return
         }
-        walk(root.view, 0)
-        return Array(out.prefix(6))
+        let c = CGPoint(x: cur.1.midX, y: cur.1.midY)
+        var best: (NSObject, CGRect)?
+        var bestScore = CGFloat.greatestFiniteMagnitude
+        for cand in all where cand.0 !== current {
+            let p = CGPoint(x: cand.1.midX, y: cand.1.midY)
+            let primary = (p.x - c.x) * dx + (p.y - c.y) * dy
+            if primary <= 4 { continue }
+            let ortho = abs((p.x - c.x) * dy) + abs((p.y - c.y) * dx)
+            let score = primary + ortho * 2.5
+            if score < bestScore { bestScore = score; best = cand }
+        }
+        if let best { select(best) }
+    }
+
+    private func select(_ item: (NSObject, CGRect)) {
+        selected = item.0
+        guard let window = keyWindow() else { return }
+        highlight?.removeFromSuperview()
+        let v = UIView(frame: item.1.insetBy(dx: -3, dy: -3))
+        v.isUserInteractionEnabled = false
+        v.layer.borderColor = UIColor.white.cgColor
+        v.layer.borderWidth = 3
+        v.layer.cornerRadius = 10
+        window.addSubview(v)
+        highlight = v
+    }
+
+    private func activate() {
+        guard let target = selected else { move(dx: 0, dy: 1); return }
+        if !target.accessibilityActivate() { toast("nav: activate not supported") }
+        // The screen usually changes; reselect on the next move.
+        selected = nil
+        highlight?.removeFromSuperview()
+        highlight = nil
     }
 
     private var lastToast = Date.distantPast
