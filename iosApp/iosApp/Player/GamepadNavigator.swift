@@ -6,7 +6,9 @@ import UIKit
 /// Only active when "Gamepad Support" is on and no player screen is open.
 final class GamepadNavigator {
     static let shared = GamepadNavigator()
-    var playerActive = false
+    var playerActive = false {
+        didSet { if !playerActive { GCController.controllers().forEach(attach) } }
+    }
 
     private var observers: [NSObjectProtocol] = []
     private var timers: [ObjectIdentifier: Timer] = [:]
@@ -59,32 +61,59 @@ final class GamepadNavigator {
     }
 
     private func send(_ code: UIKeyboardHIDUsage, down: Bool) {
-        guard let target = composeView() else { return }
-        if !target.isFirstResponder { _ = target.becomeFirstResponder() }
+        guard let target = composeTarget() else {
+            if down { toast("Gamepad nav: no UI target found") }
+            return
+        }
         let press = SyntheticPress(code: code)
         if down { target.pressesBegan([press], with: nil) } else { target.pressesEnded([press], with: nil) }
     }
 
-    private func composeView() -> UIView? {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        guard let window = scenes.first(where: { $0.activationState == .foregroundActive })?
-            .windows.first(where: { $0.isKeyWindow }) else { return nil }
-        if let responder = window.findFirstResponder() { return responder }
-        return window.rootViewController.flatMap { find(in: $0.view) }
+    private var lastToast = Date.distantPast
+    private func toast(_ text: String) {
+        guard Date().timeIntervalSince(lastToast) > 3,
+              let window = keyWindow() else { return }
+        lastToast = Date()
+        let label = UILabel()
+        label.text = "  \(text)  "
+        label.font = .systemFont(ofSize: 14, weight: .semibold)
+        label.textColor = .white
+        label.backgroundColor = UIColor.black.withAlphaComponent(0.75)
+        label.layer.cornerRadius = 14
+        label.layer.masksToBounds = true
+        label.sizeToFit()
+        label.frame.size.height = 28
+        label.center = CGPoint(x: window.bounds.midX, y: window.safeAreaInsets.top + 40)
+        window.addSubview(label)
+        UIView.animate(withDuration: 0.3, delay: 2, options: []) { label.alpha = 0 } completion: { _ in label.removeFromSuperview() }
+    }
+
+    private func keyWindow() -> UIWindow? {
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first(where: { $0.activationState == .foregroundActive })?
+            .windows.first(where: { $0.isKeyWindow })
+    }
+
+    /// Compose Multiplatform handles hardware keys in its hosting view controller (or its view).
+    private func composeTarget() -> UIResponder? {
+        guard let root = keyWindow()?.rootViewController else { return nil }
+        if let vc = findVC(root) { return vc }
+        return find(in: root.view) ?? root
+    }
+
+    private func findVC(_ vc: UIViewController) -> UIViewController? {
+        var top = vc
+        while let presented = top.presentedViewController { top = presented }
+        let name = String(describing: type(of: top))
+        if name.contains("Compose") { return top }
+        for child in top.children { if let hit = findVC(child) { return hit } }
+        return nil
     }
 
     private func find(in view: UIView) -> UIView? {
         let name = String(describing: type(of: view))
-        if (name.contains("Compose") || name.contains("CMP")) && view.canBecomeFirstResponder { return view }
+        if name.contains("Compose") || name.contains("CMP") { return view }
         for sub in view.subviews { if let hit = find(in: sub) { return hit } }
-        return nil
-    }
-}
-
-private extension UIView {
-    func findFirstResponder() -> UIView? {
-        if isFirstResponder { return self }
-        for sub in subviews { if let hit = sub.findFirstResponder() { return hit } }
         return nil
     }
 }
