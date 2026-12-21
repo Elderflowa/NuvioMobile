@@ -32,6 +32,8 @@ final class GamepadNavigator {
         bind(pad.dpad.down, .keyboardDownArrow, repeating: true)
         bind(pad.dpad.left, .keyboardLeftArrow, repeating: true)
         bind(pad.dpad.right, .keyboardRightArrow, repeating: true)
+        bind(pad.leftShoulder, .keyboardPageUp, repeating: false)
+        bind(pad.rightShoulder, .keyboardPageDown, repeating: false)
         bind(pad.buttonA, .keyboardReturnOrEnter, repeating: false)
         bind(pad.buttonB, .keyboardEscape, repeating: false)
     }
@@ -76,6 +78,8 @@ final class GamepadNavigator {
         case .keyboardLeftArrow: move(dx: -1, dy: 0)
         case .keyboardRightArrow: move(dx: 1, dy: 0)
         case .keyboardReturnOrEnter: activate()
+        case .keyboardPageUp: switchTab(-1)
+        case .keyboardPageDown: switchTab(1)
         default: break
         }
     }
@@ -118,6 +122,7 @@ final class GamepadNavigator {
             if score < bestScore { bestScore = score; best = cand }
         }
         if let best { select(best) }
+        else if dy != 0 { scroll(dy: dy); selected = nil; highlight?.removeFromSuperview(); highlight = nil }
     }
 
     private func select(_ item: (NSObject, CGRect)) {
@@ -134,12 +139,90 @@ final class GamepadNavigator {
     }
 
     private func activate() {
-        guard let target = selected else { move(dx: 0, dy: 1); return }
-        if !target.accessibilityActivate() { toast("nav: activate not supported") }
-        // The screen usually changes; reselect on the next move.
+        guard let target = selected, let item = elements().first(where: { $0.0 === target }) else { move(dx: 0, dy: 1); return }
+        tap(CGPoint(x: item.1.midX, y: item.1.midY))
         selected = nil
         highlight?.removeFromSuperview()
         highlight = nil
+    }
+
+    private let tabNames = ["Home", "Search", "Library", "Profile"]
+    private var tabIndex = 0
+
+    private func switchTab(_ delta: Int) {
+        let all = elements()
+        var tabs: [(String, CGRect)] = []
+        for name in tabNames {
+            if let hit = all.first(where: { ($0.0.accessibilityLabel ?? "").contains(name) && $0.1.minY > (keyWindow()?.bounds.height ?? 0) * 0.7 }) {
+                tabs.append((name, hit.1))
+            }
+        }
+        guard !tabs.isEmpty else { toast("nav: tab bar not found"); return }
+        tabIndex = min(max(tabIndex + delta, 0), tabs.count - 1)
+        let f = tabs[tabIndex].1
+        tap(CGPoint(x: f.midX, y: f.midY))
+        selected = nil
+        highlight?.removeFromSuperview()
+        highlight = nil
+    }
+
+    // MARK: - Synthetic touches (window coordinates)
+
+    private func tap(_ p: CGPoint) {
+        touches([p], phases: [.began, .ended], interval: 0.06)
+    }
+
+    private func scroll(dy: CGFloat) {
+        guard let b = keyWindow()?.bounds else { return }
+        let x = b.midX
+        let start = CGPoint(x: x, y: b.height * (dy > 0 ? 0.7 : 0.3))
+        let end = CGPoint(x: x, y: b.height * (dy > 0 ? 0.3 : 0.7))
+        let steps = 8
+        var pts = [start]
+        var phases: [UITouch.Phase] = [.began]
+        for i in 1...steps {
+            pts.append(CGPoint(x: x, y: start.y + (end.y - start.y) * CGFloat(i) / CGFloat(steps)))
+            phases.append(.moved)
+        }
+        pts.append(end)
+        phases.append(.ended)
+        touches(pts, phases: phases, interval: 0.016)
+    }
+
+    private func touches(_ points: [CGPoint], phases: [UITouch.Phase], interval: TimeInterval) {
+        guard let window = keyWindow(), let first = points.first else { return }
+        let hit = window.hitTest(first, with: nil) ?? window
+        var recognizers: [UIGestureRecognizer] = []
+        var v: UIView? = hit
+        while let view = v {
+            for gr in view.gestureRecognizers ?? [] {
+                let n = String(describing: type(of: gr))
+                if !n.hasPrefix("UI") && !n.hasPrefix("_UI") { recognizers.append(gr) }
+            }
+            v = view.superview
+        }
+        let touch = SyntheticTouch(view: hit, window: window)
+        for (i, pt) in points.enumerated() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + interval * Double(i)) {
+                touch.loc = pt
+                touch.ph = phases[i]
+                touch.ts = ProcessInfo.processInfo.systemUptime
+                let set: Set<UITouch> = [touch]
+                let event = UIEvent()
+                for gr in recognizers {
+                    switch phases[i] {
+                    case .began: gr.touchesBegan(set, with: event)
+                    case .moved: gr.touchesMoved(set, with: event)
+                    default: gr.touchesEnded(set, with: event)
+                    }
+                }
+                switch phases[i] {
+                case .began: hit.touchesBegan(set, with: event)
+                case .moved: hit.touchesMoved(set, with: event)
+                default: hit.touchesEnded(set, with: event)
+                }
+            }
+        }
     }
 
     private var lastToast = Date.distantPast
@@ -206,4 +289,30 @@ private final class SyntheticPress: UIPress {
     init(code: UIKeyboardHIDUsage) { synthetic = SyntheticKey(code: code); super.init() }
     override var key: UIKey? { synthetic }
     override var type: UIPress.PressType { .select }
+}
+
+private final class SyntheticTouch: UITouch {
+    var loc = CGPoint.zero
+    var ph: UITouch.Phase = .began
+    var ts: TimeInterval = 0
+    private weak var targetView: UIView?
+    private weak var targetWindow: UIWindow?
+    init(view: UIView, window: UIWindow) {
+        targetView = view
+        targetWindow = window
+        super.init()
+    }
+    override func location(in view: UIView?) -> CGPoint {
+        guard let view, let w = targetWindow else { return loc }
+        return w.convert(loc, to: view)
+    }
+    override func previousLocation(in view: UIView?) -> CGPoint { location(in: view) }
+    override var phase: UITouch.Phase { ph }
+    override var view: UIView? { targetView }
+    override var window: UIWindow? { targetWindow }
+    override var timestamp: TimeInterval { ts }
+    override var tapCount: Int { 1 }
+    override var type: UITouch.TouchType { .direct }
+    override var majorRadius: CGFloat { 1 }
+    override var force: CGFloat { 0 }
 }
