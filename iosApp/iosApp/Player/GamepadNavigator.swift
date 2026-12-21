@@ -92,6 +92,7 @@ private extension UIView {
 private final class SyntheticKey: UIKey {
     private let code: UIKeyboardHIDUsage
     init(code: UIKeyboardHIDUsage) { self.code = code; super.init() }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
     override var keyCode: UIKeyboardHIDUsage { code }
     override var characters: String { "" }
     override var charactersIgnoringModifiers: String { "" }
