@@ -5,8 +5,7 @@
   <p>
     A free, open-source media app for your phone, your desktop, and the TV you already own.
     <br />
-    Bring your own sources. Nuvio turns them into a library with artwork, ratings, subtitles, and your place saved on every screen.
-  </p>
+    </p>
 
   [Website](https://nuvio.tv) · [GitHub releases](https://github.com/NuvioMedia/NuvioMobile/releases/latest) · [Support Nuvio](https://nuvio.tv/support)
 
