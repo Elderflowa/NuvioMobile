@@ -65,12 +65,32 @@ final class GamepadNavigator {
     }
 
     private func send(_ code: UIKeyboardHIDUsage, down: Bool) {
-        guard let target = composeTarget() else {
-            if down { toast("Gamepad nav: no UI target found") }
-            return
+        let targets = allTargets()
+        if targets.isEmpty { if down { toast("Gamepad nav: no UI target found") }; return }
+        if down {
+            toast("nav: " + targets.map { String(describing: type(of: $0)) }.joined(separator: ", "))
         }
-        let press = SyntheticPress(code: code)
-        if down { target.pressesBegan([press], with: nil) } else { target.pressesEnded([press], with: nil) }
+        for target in targets {
+            let press = SyntheticPress(code: code)
+            if down { target.pressesBegan([press], with: nil) } else { target.pressesEnded([press], with: nil) }
+        }
+    }
+
+    /// Every responder that could own Compose's key handling: the hosting VC, its view, and
+    /// the views under it that can take focus.
+    private func allTargets() -> [UIResponder] {
+        guard let root = keyWindow()?.rootViewController else { return [] }
+        var out: [UIResponder] = []
+        if let vc = findVC(root) { out.append(vc); out.append(vc.view) }
+        func walk(_ v: UIView, _ depth: Int) {
+            if depth > 6 { return }
+            let name = String(describing: type(of: v))
+            if v.canBecomeFirstResponder, !out.contains(where: { $0 === v }) { out.append(v) }
+            else if name.contains("Compose") || name.contains("CMP") || name.contains("Skiko"), !out.contains(where: { $0 === v }) { out.append(v) }
+            v.subviews.forEach { walk($0, depth + 1) }
+        }
+        walk(root.view, 0)
+        return Array(out.prefix(6))
     }
 
     private var lastToast = Date.distantPast
