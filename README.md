@@ -19,9 +19,6 @@
 
 - **Video on an external display.** Plug in a monitor or TV (USB-C/HDMI cable) or use an AirPlay display and the
   video plays full screen on it, like Stremio does. Normal mirroring is left alone while you browse.
-- **Phone as a remote.** The phone keeps the playback controls (seek, subtitles, skip intro) over a black
-  "Playing on External Display" screen showing the display's resolution and refresh rate. Unplugging puts the video
-  back on the phone.
 - **Gamepad support** (Settings, Advanced, off by default). A connected game controller drives the player: A
   play/pause, B back, X next episode, Y or Menu show/hide controls, bumpers and D-pad left/right seek 10 s,
   triggers seek 60 s, D-pad up/down volume. Player controls only; menus still need touch.
@@ -34,46 +31,9 @@ later it uses the scene accessory API, which needs the Xcode 27 SDK (the `NUVIO_
 
 ## Upstream README
 
-The rest of this file is the upstream project's README. Links point to the upstream project.
+Find rest of this read me in the upstream project's README. Links point to the upstream project.
 
-## Get Nuvio Mobile
-
-- [Android on Google Play](https://play.google.com/store/apps/details?id=com.nuvio.app)
-- [Android APK](https://github.com/NuvioMedia/NuvioMobile/releases/latest)
-- iOS via AltStore or SideStore: add [this source URL](https://raw.githubusercontent.com/NuvioMedia/NuvioMobile/cmp-rewrite/store.json) in the app's Sources section, then install Nuvio.
-- iOS beta builds: add [the beta source URL](https://raw.githubusercontent.com/NuvioMedia/NuvioMobile/cmp-rewrite/store-beta.json) instead to get pre-releases as well.
-
-## Build from source
-
-```bash
-git clone https://github.com/NuvioMedia/NuvioMobile.git
-cd NuvioMobile
-```
-
-### Android
-
-Android development requires Android Studio and the Android SDK.
-
-```bash
-./gradlew :androidApp:assembleFullDebug
-```
-
-### iOS
-
-iOS development requires macOS and Xcode.
-
-```bash
-env NUVIO_IOS_DISTRIBUTION=full xcodebuild \
-  -project iosApp/iosApp.xcodeproj \
-  -scheme iosApp \
-  -configuration Debug \
-  -sdk iphonesimulator \
-  -derivedDataPath build/ios-derived-full-simulator \
-  CODE_SIGNING_ALLOWED=NO \
-  build
-```
-
-The shared app is built with Kotlin Multiplatform and Compose Multiplatform.
+https://github.com/NuvioMedia/NuvioMobile
 
 ## License
 
