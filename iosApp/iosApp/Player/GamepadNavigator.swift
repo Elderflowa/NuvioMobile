@@ -47,7 +47,6 @@ final class GamepadNavigator {
             }
             guard self.enabled else { return }
             if pressed {
-                self.toast("Gamepad nav -> \(self.composeTarget().map { String(describing: type(of: $0)) } ?? "none")")
                 self.send(code, down: true)
                 if repeating {
                     self.timers[id] = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: false) { [weak self] _ in
@@ -68,12 +67,24 @@ final class GamepadNavigator {
         let targets = allTargets()
         if targets.isEmpty { if down { toast("Gamepad nav: no UI target found") }; return }
         if down {
-            toast("nav: " + targets.map { String(describing: type(of: $0)) }.joined(separator: ", "))
+            toast("a11y=\(accessibleCount()) nav: " + targets.map { String(describing: type(of: $0)) }.joined(separator: ", "))
         }
         for target in targets {
             let press = SyntheticPress(code: code)
             if down { target.pressesBegan([press], with: nil) } else { target.pressesEnded([press], with: nil) }
         }
+    }
+
+    private func accessibleCount() -> Int {
+        guard let root = keyWindow()?.rootViewController?.view else { return -1 }
+        func count(_ o: NSObject, _ depth: Int) -> Int {
+            if depth > 12 { return 0 }
+            var n = o.isAccessibilityElement ? 1 : 0
+            if let els = o.accessibilityElements { for case let e as NSObject in els { n += count(e, depth + 1) } }
+            if let v = o as? UIView { for sub in v.subviews { n += count(sub, depth + 1) } }
+            return n
+        }
+        return count(root, 0)
     }
 
     /// Every responder that could own Compose's key handling: the hosting VC, its view, and
