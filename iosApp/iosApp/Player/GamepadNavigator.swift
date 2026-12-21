@@ -42,8 +42,12 @@ final class GamepadNavigator {
             guard let self else { return }
             self.timers[id]?.invalidate()
             self.timers[id] = nil
+            if pressed, !self.enabled {
+                self.toast("Gamepad nav off (player=\(self.playerActive), setting=\(UserDefaults.standard.bool(forKey: "gamepad_navigation_enabled")))")
+            }
             guard self.enabled else { return }
             if pressed {
+                self.toast("Gamepad nav -> \(self.composeTarget().map { String(describing: type(of: $0)) } ?? "none")")
                 self.send(code, down: true)
                 if repeating {
                     self.timers[id] = Timer.scheduledTimer(withTimeInterval: 0.35, repeats: false) { [weak self] _ in
