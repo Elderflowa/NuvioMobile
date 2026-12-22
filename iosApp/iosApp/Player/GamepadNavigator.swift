@@ -190,6 +190,10 @@ final class GamepadNavigator {
     }
 
     private func touches(_ points: [CGPoint], phases: [UITouch.Phase], interval: TimeInterval) {
+        // Disabled: injecting touches crashed the app. Needs Kotlin-side support instead.
+        toast("nav: tap/scroll not supported yet")
+        return
+        #if false
         guard let window = keyWindow(), let first = points.first else { return }
         let hit = window.hitTest(first, with: nil) ?? window
         var recognizers: [UIGestureRecognizer] = []
@@ -223,6 +227,7 @@ final class GamepadNavigator {
                 }
             }
         }
+        #endif
     }
 
     private var lastToast = Date.distantPast
